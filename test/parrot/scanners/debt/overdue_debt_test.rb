@@ -10,7 +10,7 @@ class OverdueDebtTest < Minitest::Test
     Dir.mktmpdir do |dir|
       full = File.join(dir, File.basename(path))
       File.binwrite(full, content)
-      OverdueDebt.scan([[path, full]], today: TODAY)
+      OverdueDebt.scan([FileEntry.new(path, full)], today: TODAY)
     end
   end
 

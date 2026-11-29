@@ -8,15 +8,15 @@ A gem foi o protótipo `ms-debt-scanner` (CLI e GitHub Action próprios, em Ruby
 
 ## Contrato com o parrot
 
-- O arquivo `lib/parrot/scanners/debt.rb` define `Parrot::Scanners::Debt` com `ID = "debt"` e `call(context)`.
-- `context` tem `root` (raiz do checkout Git), `config` (a seção `debt_analyzer` ou `nil`) e `today` (UTC).
+- O arquivo `lib/parrot/scanners/debt.rb` define `Parrot::Scanners::Debt` com `ID = "debt"`, `API_VERSION = 1` (a versão da interface de plugin do `parrot` para a qual foi escrito) e `call(context)`. O `parrot` recusa o scanner se a versão não bater.
+- `context` tem `root` (raiz do checkout Git), `files` (os arquivos rastreados que o `parrot` listou, cada um com `path` relativo e `real_path` absoluto), `config` (a seção `scanners.debt` ou `nil`) e `today` (UTC).
 - `call` devolve uma lista de hashes com `check`, `severity`, `title`, `message`, `location`, `key` e, opcionalmente, `category` e `evidence`.
 - **Sem dependência de código** do `parrot` na gem. O `parrot` só aparece no `Gemfile` de desenvolvimento, para o teste de contrato.
 - Namespace `Parrot::Scanners::Debt`. Nunca `Gem::...`, que colide com o RubyGems.
 
 ## Decisões
 
-- O scanner lê só arquivos **rastreados** pelo Git, ignora symlinks e caminhos que saem do checkout.
+- O scanner **não percorre o repositório**: lê só a lista de arquivos que o `parrot` entrega em `context.files`, que já é só de arquivos rastreados pelo Git, sem symlinks nem caminhos fora do checkout.
 - Os checks são módulos com `ID` e `scan(files, today:)`. Para adicionar um, crie o módulo em `lib/parrot/scanners/debt/` e registre em `CHECKS`.
 - O `key` de cada finding é estável e **não inclui o número da linha**.
 - Sem configuração, todos os checks rodam.
