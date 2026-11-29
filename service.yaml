@@ -1,0 +1,10 @@
+schema_version: 1
+id: gem-debt-scanner
+kind: app
+summary: Scanner de débitos técnicos, carregado pelo parrot como plugin.
+stack:
+  - ruby
+interfaces:
+  - name: parrot-scanner
+    protocol: ruby-file-convention
+dependencies: []

@@ -1,40 +1,27 @@
-# Pitaiya debt scanner
+# gem-debt-scanner
 
-Ruby CLI and GitHub Action that run technical debt checks against the Git checkout available in CI.
+Scanner de débitos técnicos da Pitaiya. É uma gem Ruby carregada pelo [parrot](https://github.com/Pitaiya/parrot), que a descobre pelo arquivo `parrot/scanners/debt.rb`. A gem não depende do código do `parrot`. Veja o [handoff](handoff/README.md) para escopo e decisões e [docs/checks.md](docs/checks.md) para os checks.
 
-## Run locally
+## Pré-requisitos
 
-Use Ruby 3.4 and Git. From the scanner repository, run:
+Ruby 3.4 ou superior, Bundler e Git.
+
+## Uso
+
+O uso normal é pela imagem do `parrot`, que instala esta gem. Para rodar localmente com o `parrot` instalado no mesmo ambiente:
 
 ```sh
-ruby pitaiya-scan.rb --directory /path/to/checkout --output report.json
-ruby scanner_test.rb
+parrot scan debt /caminho/do/checkout
 ```
 
-The directory must be the root of a Git working tree. The scanner reads tracked files from that working tree. Without `--output`, JSON goes to stdout. Findings are informational by default. Use `--fail-on-findings` to exit with status 1 when there are findings. Invocation and scan errors exit with status 2.
+O diretório precisa ser a raiz de um checkout Git. O scanner lê só os arquivos rastreados.
 
-## Use in GitHub Actions
+## Verificação
 
-Run the scanner after checking out the repository to scan. Replace `SCANNER_COMMIT_SHA` with the full commit SHA of the scanner version you want to use.
-
-```yaml
-- uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-  with:
-    persist-credentials: false
-- uses: Pitaiya/ms-debt-scanner@SCANNER_COMMIT_SHA
-  id: debt
-- uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-  with:
-    name: pitaiya-debt-report
-    path: ${{ steps.debt.outputs.report-path }}
+```sh
+bundle install
+bundle exec rake test
+bundle exec rubocop
 ```
 
-The action reports findings without blocking the build. Its `directory` input defaults to the current workspace and can point to a checkout in a subdirectory. The versioned JSON report lists the executed checks and their findings.
-
-## Available checks
-
-| Check | What it reports |
-| --- | --- |
-| `overdue-debt` | Full-line `TODO(debt: YYYY-MM-DD)` or `FIXME(debt: YYYY-MM-DD)` comments with a valid due date earlier than today in UTC. |
-
-For example, `// TODO(debt: 2026-01-30): Remove the legacy adapter` becomes a finding once that date has passed. The check recognizes `//`, `#` and `--` line comment prefixes in the source extensions listed in [the check](overdue_debt.rb). The report includes the relative path, line and due date.
+O teste de contrato (`test/contract_test.rb`) roda o scanner pelo `parrot` baixado do GitHub, a única ocasião em que o `parrot` é usado.
