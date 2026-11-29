@@ -8,22 +8,35 @@ require "parrot"
 class ContractTest < Minitest::Test
   include RepoHelper
 
+  TODAY = Date.new(2026, 2, 1)
+  OVERDUE = "# TODO(debt: 2000-01-01): remove\n"
+
   def setup
     Parrot::Scanners.reset!
+  end
+
+  def run_parrot(dir)
+    Parrot::Runner.new(root: dir, today: TODAY).run(only: %w[debt])
+  end
+
+  def overdue_findings(files, untracked: {})
+    with_checkout({ "service.yaml" => "id: billing\n" }.merge(files), untracked: untracked) do |dir|
+      run_parrot(dir)[:findings].select { |finding| finding[:check] == "overdue-debt" }
+    end
   end
 
   def test_parrot_discovers_the_scanner_by_file_convention
     assert_includes Parrot::Scanners.all.keys, "debt"
   end
 
+  def test_parrot_accepts_the_declared_plugin_api_version
+    assert_equal Parrot::Scanners::API_VERSION, Parrot::Scanners::Debt::API_VERSION
+  end
+
   def test_parrot_completes_the_findings
-    files = {
-      "service.yaml" => "id: billing\ncriticality: high\ndependencies: [auth]\n",
-      "source.py" => "# TODO(debt: 2000-01-01): remove\n"
-    }
+    files = { "service.yaml" => "id: billing\ncriticality: high\ndependencies: [auth]\n", "source.py" => OVERDUE }
     with_checkout(files) do |dir|
-      report = Parrot::Runner.new(root: dir, today: Date.new(2026, 2, 1)).run("debt")
-      finding = report[:findings].find { |f| f[:check] == "overdue-debt" }
+      finding = run_parrot(dir)[:findings].find { |f| f[:check] == "overdue-debt" }
 
       assert_equal "billing", finding[:service_id]
       assert_equal "high", finding[:criticality]
@@ -34,17 +47,29 @@ class ContractTest < Minitest::Test
   end
 
   def test_fingerprint_is_stable_when_the_annotation_moves
-    first = "# TODO(debt: 2000-01-01): remove\n"
-    moved = "x = 1\ny = 2\n# TODO(debt: 2000-01-01): remove\n"
+    first = overdue_findings({ "source.py" => OVERDUE }).first[:fingerprint]
+    moved = overdue_findings({ "source.py" => "x = 1\ny = 2\n#{OVERDUE}" }).first[:fingerprint]
 
-    assert_equal fingerprint_for(first), fingerprint_for(moved)
+    assert_equal first, moved
   end
 
-  def fingerprint_for(source)
-    files = { "service.yaml" => "id: billing\n", "source.py" => source }
+  def test_repeated_annotations_in_a_file_get_distinct_fingerprints
+    findings = overdue_findings({ "source.py" => OVERDUE * 3 })
+
+    assert_equal 3, findings.map { |finding| finding[:fingerprint] }.uniq.size
+  end
+
+  def test_untracked_files_are_not_scanned
+    assert_empty overdue_findings({}, untracked: { "untracked.py" => OVERDUE })
+  end
+
+  def test_the_configuration_chooses_the_checks_through_parrot
+    config = "scanners:\n  debt:\n    checks:\n      - type: missing-ci-workflow\n"
+    files = { ".parrot" => config, "service.yaml" => "id: s\n", "source.py" => OVERDUE }
     with_checkout(files) do |dir|
-      report = Parrot::Runner.new(root: dir, today: Date.new(2026, 2, 1)).run("debt")
-      report[:findings].find { |f| f[:check] == "overdue-debt" }[:fingerprint]
+      checks = run_parrot(dir)[:findings].map { |finding| finding[:check] }
+
+      assert_equal ["missing-ci-workflow"], checks
     end
   end
 end

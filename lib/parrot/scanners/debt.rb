@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "open3"
 require_relative "debt/version"
 require_relative "debt/overdue_debt"
 require_relative "debt/missing_ci_workflow"
@@ -9,15 +8,19 @@ module Parrot
   module Scanners
     # Technical debt scanner. Parrot discovers this file by convention
     # (`parrot/scanners/*.rb`) and calls `Debt.call(context)`.
+    #
+    # The context carries the tracked files that parrot already listed and the
+    # `scanners.debt` section of the client's configuration (nil when absent).
     module Debt
       ID = "debt"
+      # The version of parrot's plugin interface this scanner was written for.
+      API_VERSION = 1
       CHECKS = [OverdueDebt, MissingCiWorkflow].to_h { |check| [check::ID, check] }.freeze
 
       class Error < StandardError; end
 
       def self.call(context)
-        files = tracked_files(context.root)
-        select_checks(context.config).flat_map { |check| check.scan(files, today: context.today) }
+        select_checks(context.config).flat_map { |check| check.scan(context.files, today: context.today) }
       end
 
       # With no configuration, every check runs. With a `checks` list, only
@@ -31,7 +34,7 @@ module Parrot
 
       def self.check_types(entries)
         valid = entries.is_a?(Array) && entries.all? { |entry| entry.is_a?(Hash) && entry["type"].is_a?(String) }
-        raise Error, "debt_analyzer.checks must be a list of mappings with a string type" unless valid
+        raise Error, "scanners.debt.checks must be a list of mappings with a string type" unless valid
 
         entries.map { |entry| entry["type"] }
       end
@@ -40,36 +43,7 @@ module Parrot
         "unknown check '#{type}' (available: #{CHECKS.keys.sort.join(", ")})"
       end
 
-      # Tracked files of a Git checkout, as [relative path, real path] pairs.
-      # Symlinks and paths that resolve outside the checkout are skipped.
-      def self.tracked_files(root)
-        directory = File.realpath(root)
-        ensure_checkout_root!(directory)
-
-        paths, error, status = Open3.capture3("git", "ls-files", "--cached", "--deduplicate", "-z", chdir: directory)
-        raise Error, error.strip unless status.success?
-
-        paths.split("\0").filter_map { |path| resolve(directory, path) }
-      end
-
-      def self.ensure_checkout_root!(directory)
-        prefix, error, status = Open3.capture3("git", "rev-parse", "--show-prefix", chdir: directory)
-        raise Error, "#{directory} is not a Git checkout (#{error.strip})" unless status.success?
-        raise Error, "#{directory} must be the root of the Git checkout" unless prefix.chomp.empty?
-      end
-
-      def self.resolve(directory, path)
-        full_path = File.join(directory, path)
-        return nil if File.symlink?(full_path) || !File.file?(full_path)
-
-        real = File.realpath(full_path)
-        return nil unless real.start_with?("#{directory.chomp("/")}/")
-
-        [path, real]
-      end
-
-      private_class_method :select_checks, :check_types, :unknown_check, :tracked_files,
-                           :ensure_checkout_root!, :resolve
+      private_class_method :select_checks, :check_types, :unknown_check
     end
   end
 end

@@ -1,6 +1,6 @@
 GIT
   remote: https://github.com/Pitaiya/parrot.git
-  revision: b07db9e91ebd4a4a3f7609123c135b08dcc199eb
+  revision: 2ea3cdebbd8c0e76dccc82b154584be3aef21afd
   specs:
     parrot (0.1.0)
       thor (~> 1.3)

@@ -7,7 +7,7 @@ class MissingCiWorkflowTest < Minitest::Test
   TODAY = Date.new(2026, 2, 1)
 
   def scan(paths)
-    MissingCiWorkflow.scan(paths.map { |path| [path, path] }, today: TODAY)
+    MissingCiWorkflow.scan(paths.map { |path| FileEntry.new(path, path) }, today: TODAY)
   end
 
   def test_reports_when_no_workflow_is_tracked

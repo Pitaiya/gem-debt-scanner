@@ -13,10 +13,10 @@ module Parrot
         SOURCE_EXTENSIONS = %w[.go .java .js .jsx .kt .py .rb .rs .sh .sql .ts .tsx .yaml .yml].freeze
 
         def self.scan(files, today:)
-          files.flat_map do |path, full_path|
-            next [] unless SOURCE_EXTENSIONS.include?(File.extname(path))
+          files.flat_map do |file|
+            next [] unless SOURCE_EXTENSIONS.include?(File.extname(file.path))
 
-            scan_file(path, full_path, today)
+            scan_file(file.path, file.real_path, today)
           end
         end
 

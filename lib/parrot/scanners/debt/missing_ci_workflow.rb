@@ -10,7 +10,7 @@ module Parrot
         DIRECTORY = ".github/workflows"
 
         def self.scan(files, today:) # rubocop:disable Lint/UnusedMethodArgument
-          return [] if files.any? { |path, _full_path| WORKFLOW.match?(path) }
+          return [] if files.any? { |file| WORKFLOW.match?(file.path) }
 
           [finding]
         end

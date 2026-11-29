@@ -11,10 +11,10 @@ Ruby 3.4 ou superior, Bundler e Git.
 O uso normal é pela imagem do `parrot`, que instala esta gem. Para rodar localmente com o `parrot` instalado no mesmo ambiente:
 
 ```sh
-parrot scan debt /caminho/do/checkout
+parrot scan /caminho/do/checkout --only debt
 ```
 
-O diretório precisa ser a raiz de um checkout Git. O scanner lê só os arquivos rastreados.
+O diretório precisa ser a raiz de um checkout Git. Quem lista os arquivos é o `parrot`, só os rastreados; o scanner apenas os lê. A configuração fica na seção `scanners.debt` do `.parrot` (veja [docs/checks.md](docs/checks.md)).
 
 ## Verificação
 

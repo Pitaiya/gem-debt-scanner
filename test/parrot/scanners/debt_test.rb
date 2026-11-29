@@ -8,70 +8,57 @@ class DebtScannerTest < Minitest::Test
   Debt = Parrot::Scanners::Debt
   TODAY = Date.new(2026, 2, 1)
   WORKFLOW = { ".github/workflows/ci.yml" => "name: ci\n" }.freeze
+  OVERDUE = { "source.py" => "# TODO(debt: 2000-01-01)\n" }.freeze
 
-  def call(dir, config = nil)
-    Debt.call(Context.new(root: dir, config: config, today: TODAY))
+  def call(files, config = nil)
+    with_files(files) do |dir, entries|
+      Debt.call(Context.new(root: dir, files: entries, config: config, today: TODAY))
+    end
+  end
+
+  def checks(findings)
+    findings.map { |finding| finding[:check] }
   end
 
   def test_id
     assert_equal "debt", Debt::ID
   end
 
-  def test_scans_tracked_files_only
-    files = WORKFLOW.merge("source.py" => "# TODO(debt: 2000-01-01)\n")
-    with_checkout(files, untracked: { "untracked.py" => "# TODO(debt: 2000-01-01)\n" }) do |dir|
-      paths = call(dir).map { |finding| finding[:location][:path] }
+  def test_declares_the_plugin_api_version_it_was_written_for
+    assert_equal 1, Debt::API_VERSION
+  end
 
-      assert_equal ["source.py"], paths
-    end
+  def test_scans_the_files_parrot_lists
+    paths = call(WORKFLOW.merge(OVERDUE)).map { |finding| finding[:location][:path] }
+
+    assert_equal ["source.py"], paths
   end
 
   def test_runs_every_check_without_configuration
-    with_checkout({ "source.py" => "# TODO(debt: 2000-01-01)\n" }) do |dir|
-      checks = call(dir).map { |finding| finding[:check] }
-
-      assert_equal %w[missing-ci-workflow overdue-debt], checks.sort
-    end
+    assert_equal %w[missing-ci-workflow overdue-debt], checks(call(OVERDUE)).sort
   end
 
   def test_runs_only_the_configured_checks
     config = { "checks" => [{ "type" => "overdue-debt" }] }
-    with_checkout({ "source.py" => "# TODO(debt: 2000-01-01)\n" }) do |dir|
-      checks = call(dir, config).map { |finding| finding[:check] }
 
-      assert_equal ["overdue-debt"], checks
-    end
+    assert_equal ["overdue-debt"], checks(call(OVERDUE, config))
   end
 
   def test_empty_checks_list_runs_nothing
-    with_checkout({ "source.py" => "# TODO(debt: 2000-01-01)\n" }) do |dir|
-      assert_empty call(dir, { "checks" => [] })
-    end
+    assert_empty call(OVERDUE, { "checks" => [] })
+  end
+
+  def test_settings_without_a_checks_list_run_every_check
+    assert_equal %w[missing-ci-workflow overdue-debt], checks(call(OVERDUE, {})).sort
   end
 
   def test_unknown_check_type_raises
-    with_checkout(WORKFLOW) do |dir|
-      error = assert_raises(Debt::Error) { call(dir, { "checks" => [{ "type" => "nope" }] }) }
+    error = assert_raises(Debt::Error) { call(WORKFLOW, { "checks" => [{ "type" => "nope" }] }) }
 
-      assert_match(/unknown check 'nope'/, error.message)
-    end
+    assert_match(/unknown check 'nope'/, error.message)
   end
 
   def test_invalid_checks_shape_raises
-    with_checkout(WORKFLOW) do |dir|
-      assert_raises(Debt::Error) { call(dir, { "checks" => ["overdue-debt"] }) }
-    end
-  end
-
-  def test_raises_outside_a_git_checkout
-    Dir.mktmpdir do |dir|
-      assert_raises(Debt::Error) { call(dir) }
-    end
-  end
-
-  def test_raises_when_root_is_a_subdirectory_of_the_checkout
-    with_checkout(WORKFLOW.merge("sub/a.py" => "x = 1\n")) do |dir|
-      assert_raises(Debt::Error) { call(File.join(dir, "sub")) }
-    end
+    assert_raises(Debt::Error) { call(WORKFLOW, { "checks" => ["overdue-debt"] }) }
   end
 end

@@ -1,13 +1,16 @@
 # Checks do scanner de débitos
 
-O scanner roda todos os checks quando não há configuração. Para escolher quais rodar, a seção `debt_analyzer` do `.parrot` (ou do `service.yaml`) lista os tipos:
+O scanner roda todos os checks quando não há configuração. Para escolher quais rodar, a seção `scanners.debt` do `.parrot` (ou do `service.yaml`) lista os tipos:
 
 ```yaml
-debt_analyzer:
-  checks:
-    - type: overdue-debt
-    - type: missing-ci-workflow
+scanners:
+  debt:
+    checks:
+      - type: overdue-debt
+      - type: missing-ci-workflow
 ```
+
+Listar `debt:` sem `checks` habilita o scanner com todos os checks. Para não rodar o scanner de débitos, não o liste em `scanners` quando houver outros scanners configurados.
 
 Uma lista vazia não roda nenhum check. Um tipo desconhecido ou uma lista mal formada gera um erro que lista os checks disponíveis.
 
